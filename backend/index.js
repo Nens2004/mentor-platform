@@ -1,34 +1,36 @@
 require("dotenv").config();
 const express = require("express");
-const http = require("http");
 const cors = require("cors");
-const { Server } = require("socket.io");
+const { createClient } = require("@supabase/supabase-js");
 
 const app = express();
 app.use(cors({ origin: "http://localhost:3000" }));
 app.use(express.json());
 
-// test route
-app.get("/", (req, res) => {
-  res.send("Backend is running");
-});
+const supabase = createClient(
+  process.env.SUPABASE_URL,
+  process.env.SUPABASE_ANON_KEY
+);
 
-const server = http.createServer(app);
+// Checks the login token sent by the frontend
+async function requireAuth(req, res, next) {
+  const token = (req.headers.authorization || "").replace("Bearer ", "");
+  if (!token) return res.status(401).json({ error: "No token" });
 
-// socket.io, real-time ke liye
-const io = new Server(server, {
-  cors: { origin: "http://localhost:3000" },
-});
+  const { data, error } = await supabase.auth.getUser(token);
+  if (error || !data.user) {
+    return res.status(401).json({ error: "Invalid token" });
+  }
 
-io.on("connection", (socket) => {
-  console.log("User connected:", socket.id);
+  req.user = data.user;
+  next();
+}
 
-  socket.on("disconnect", () => {
-    console.log("User disconnected:", socket.id);
-  });
+app.get("/", (req, res) => res.send("Server is running"));
+
+app.get("/me", requireAuth, (req, res) => {
+  res.json({ id: req.user.id, email: req.user.email });
 });
 
 const PORT = process.env.PORT || 5000;
-server.listen(PORT, () => {
-  console.log(`Server running on port ${PORT}`);
-});
+app.listen(PORT, () => console.log(`Server running on port ${PORT}`));
