@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { Suspense, useEffect, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
 import { supabase } from "@/lib/supabase";
 
@@ -16,7 +16,7 @@ type SessionData = {
   ends_at: string | null;
 };
 
-export default function SessionPage() {
+function SessionContent() {
   const { id } = useParams<{ id: string }>();
   const router = useRouter();
   const [session, setSession] = useState<SessionData | null>(null);
@@ -172,5 +172,19 @@ export default function SessionPage() {
         </div>
       </div>
     </main>
+  );
+}
+
+export default function SessionPage() {
+  return (
+    <Suspense
+      fallback={
+        <main className="flex min-h-screen items-center justify-center">
+          <p className="text-gray-600">Loading session...</p>
+        </main>
+      }
+    >
+      <SessionContent />
+    </Suspense>
   );
 }
